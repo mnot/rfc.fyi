@@ -396,21 +396,22 @@ class RfcFyiUi {
    * most-cited RFC outweighs the whole title term. In ietf-llm's port of
    * this ranking, TLS 1.3, inheriting the citations of everything it
    * obsoletes, beat RFC 9001 for a QUIC key-update query that 9001 answered
-   * better (#71). The displayed reference count and the reference-count sort
-   * stay uncapped.
+   * better (#71). Here it takes MRR 0.563 -> 0.597 with recall unchanged,
+   * and caps from 50 to 200 do about as well, but over 87 queries that gain
+   * is not clear of noise (bootstrap interval -0.016 to +0.085). The
+   * displayed reference count and the reference-count sort stay uncapped.
    *
-   * Measured over the 87 labelled queries (eval/rerank.py) against ranking on
-   * the best passage alone: recall@10 goes 0.649 -> 0.818, MRR 0.433 ->
-   * 0.682, median rank of the first relevant RFC 4 -> 1. Split in half the
-   * gain holds on each independently (0.648 -> 0.830, 0.651 -> 0.806), so it
-   * is not the coefficients fitting the set.
+   * Measured over the 87 labelled queries (eval/rerank.py, which retrieves
+   * as runSemanticSearch does) against ranking on the best passage alone:
+   * recall@10 goes 0.644 -> 0.755, MRR 0.425 -> 0.597, median rank of the
+   * first relevant RFC 4 -> 2. Split in half the gain holds on each
+   * independently (0.659 -> 0.750, 0.628 -> 0.760), so it is not the
+   * coefficients fitting the set.
    *
-   * All three settings are on narrow ridges, so re-run the sweep before
-   * moving them. Title peaks between 0.05 and 0.10 and falls off hard above:
-   * 0.20 scores 0.707 on its own, worse than using no title at all.
-   * Citations at 0.05 lose 0.14 by promoting RFCs on citation count alone.
-   * The cap gains MRR from 50 to 200 and peaks at 100; below 50 it starts
-   * costing recall.
+   * The weights sit on a plateau: over title 0-0.20, citations 0-0.05 and
+   * caps of 50 to none, nothing beats these settings by more than 0.01 MRR.
+   * Retrieval is the larger limit -- the 200 chunks searched leave about 9%
+   * of relevant RFCs with no candidate at all.
    */
   rowScore (query, rfcName, hits) {
     const top = hits.slice(0, 3)

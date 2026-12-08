@@ -2,9 +2,10 @@
 """Compare per-RFC ranking schemes against the labelled query set.
 
 Reproduces the numbers behind the row scoring in `client.js`. The retrieval
-half is held fixed -- IVF over the published int8 clusters at the manifest's
-nprobe, which is what the browser does -- and only the way chunk scores become
-an RFC ordering varies.
+half is held fixed and only the way chunk scores become an RFC ordering
+varies. Retrieval mirrors the browser: each query embedded on its own, IVF
+over the published int8 clusters at the manifest's nprobe, the best 200
+chunks, one hit per section, and only RFCs the metadata knows.
 
     ./eval/rerank.py                      # against index/
     ./eval/rerank.py --index index --folds 2
@@ -23,6 +24,7 @@ import collections
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -40,24 +42,37 @@ from indexfmt import (  # noqa: E402
 )
 
 
+def rfc_number(rfc):
+    """The RFC number the browser reads from a chunk's id: `rfcNumtoName` in
+    data.js strips an "RFC" prefix and takes parseInt of the rest."""
+    match = re.match(r"(?:rfc)?\s*(\d+)", str(rfc).strip(), re.IGNORECASE)
+    return int(match.group(1)) if match else -1
+
+
 def load_index(index_dir):
-    """Published vectors, their RFC ids, the centroids, and cluster membership."""
+    """Published vectors, their RFC numbers and section keys, the centroids,
+    and cluster membership."""
     with open(os.path.join(index_dir, "manifest.json"), encoding="utf-8") as fh:
         manifest = json.load(fh)
     scale = manifest["quant"]["scale"]
-    blocks, rfcs, spans = [], [], []
+    blocks, rfcs, keys, spans = [], [], [], []
     for path in cluster_paths(index_dir):
         vecs, meta, _ = read_cluster(path)
         blocks.append(vecs)
         spans.append((len(rfcs), meta["n"]))
         rfcs.extend(meta["rfc"])
+        # What client.js deduplicates on: the section, or failing that the
+        # chunk's title.
+        for sec, title in zip(meta["sec"], meta["title"]):
+            section = None if sec == -1 else meta["str"][sec]
+            keys.append(section or meta["str"][title] or "")
     vectors = dequantise(np.vstack(blocks), scale)
     centroids = dequantise(
         read_centroids(os.path.join(index_dir, "centroids.bin")), scale
     )
     members = [np.arange(start, start + n) for start, n in spans]
-    ids = np.array([r if isinstance(r, int) else -1 for r in rfcs])
-    return manifest, vectors, ids, centroids, members
+    ids = np.array([rfc_number(r) for r in rfcs])
+    return manifest, vectors, ids, keys, centroids, members
 
 
 def citation_counts(refs_path, rfcs_path):
@@ -141,14 +156,26 @@ def schemes(titles, citations):
     }
 
 
-def candidates(query_vec, vectors, ids, centroids, members, nprobe):
-    """Chunk scores per RFC, from the clusters a query would actually fetch."""
+def candidates(query_vec, index, known, nprobe, limit):
+    """Section scores per RFC, best first, as `runSemanticSearch` in client.js
+    builds them: the best `limit` chunks from the probed clusters, the first
+    hit per section kept, RFCs without metadata dropped."""
+    vectors, ids, keys, centroids, members = index
     probes = np.argsort(-(centroids @ query_vec))[:nprobe]
     picked = np.concatenate([members[c] for c in probes if members[c].size])
     scores = vectors[picked] @ query_vec
+    best = np.argsort(-scores, kind="stable")
+    if limit:
+        best = best[:limit]
     per_rfc = collections.defaultdict(list)
-    for index, score in zip(picked, scores):
-        per_rfc[int(ids[index])].append(float(score))
+    seen = collections.defaultdict(set)
+    for at in best:
+        chunk = picked[at]
+        rfc = int(ids[chunk])
+        if rfc not in known or keys[chunk] in seen[rfc]:
+            continue
+        seen[rfc].add(keys[chunk])
+        per_rfc[rfc].append(float(scores[at]))
     return per_rfc
 
 
@@ -174,34 +201,43 @@ def main():
     ap.add_argument("--refs", default="var/refs.json")
     ap.add_argument("--rfcs", default="var/rfcs.json")
     ap.add_argument("--nprobe", type=int, default=0, help="default: the manifest's")
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=200,
+        help="chunks per query, as client.js; 0 for all",
+    )
     ap.add_argument("--folds", type=int, default=2, help="0 to skip the split")
     ap.add_argument("--watch-query", default="HTTP caching")
     ap.add_argument("--watch-rfc", type=int, default=9111)
     args = ap.parse_args()
 
-    manifest, vectors, ids, centroids, members = load_index(args.index)
+    manifest, *index = load_index(args.index)
     nprobe = args.nprobe or manifest["clusters"]["nprobe"]
     print(
-        f"{len(vectors):,} vectors, {len(members):,} clusters, nprobe={nprobe}",
+        f"{len(index[0]):,} vectors, {len(index[-1]):,} clusters, nprobe={nprobe}, "
+        f"limit={args.limit or 'all'}",
         file=sys.stderr,
     )
 
     with open(args.queries, encoding="utf-8") as fh:
         queries = json.load(fh)["queries"]
-    ranking = schemes(load_titles(args.rfcs), citation_counts(args.refs, args.rfcs))
+    titles = load_titles(args.rfcs)
+    ranking = schemes(titles, citation_counts(args.refs, args.rfcs))
 
     embedder = Embedder(
         manifest["model"]["id"].split("/")[-1].replace("-en-v1.5", ""),
         manifest["model"]["variant"],
     )
-    vecs = embedder.encode(
-        [q["query"] for q in queries] + [args.watch_query], is_query=True
-    )
-    cases = [
-        (q, candidates(vecs[i], vectors, ids, centroids, members, nprobe))
-        for i, q in enumerate(queries)
-    ]
-    watched = candidates(vecs[-1], vectors, ids, centroids, members, nprobe)
+
+    def retrieve(text):
+        # One query per call, as the browser embeds them: batching pads to
+        # the longest query, which shifts every vector slightly.
+        vec = embedder.encode([text], is_query=True)[0]
+        return candidates(vec, index, titles, nprobe, args.limit)
+
+    cases = [(q, retrieve(q["query"])) for q in queries]
+    watched = retrieve(args.watch_query)
 
     folds = (
         [
