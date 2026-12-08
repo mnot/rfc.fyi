@@ -50,6 +50,50 @@ test('the no-WG tag is not stored on the RFC itself', async () => {
   assert.equal(data.rfcTag(data.rfcs.RFC2, 'wg'), NO_WG)
 })
 
+const keyworded = (title, keywords) => ({ ...rfc('ietf'), title, keywords })
+
+test('every word of a keyword phrase is searchable (#34)', async () => {
+  const data = await load({
+    RFC2440: keyworded('OpenPGP Message Format', ['PGP', 'pretty good privacy']),
+    RFC4880: keyworded('OpenPGP Message Format', ['public-key cryptography']),
+    RFC1: keyworded('Unrelated', ['electronic mail'])
+  })
+  const search = (q) => [...data.searchRfcs(q.split(' '))].sort()
+
+  assert.deepEqual(search('privacy'), ['RFC2440'])
+  assert.deepEqual(search('pretty good privacy'), ['RFC2440'])
+  assert.deepEqual(search('cryptography'), ['RFC4880'])
+  assert.deepEqual(search('public-key cryptography'), ['RFC4880'])
+  // Prefixes still match, and the first word works as it always did.
+  assert.deepEqual(search('crypto'), ['RFC4880'])
+  assert.deepEqual(search('pretty'), ['RFC2440'])
+})
+
+test('keywords are not split on hyphens', async () => {
+  const data = await load({ RFC1: keyworded('Unrelated', ['real-time transport']) })
+  assert.deepEqual([...data.searchRfcs(['time'])], [])
+  assert.deepEqual([...data.searchRfcs(['real-time'])], ['RFC1'])
+  assert.deepEqual([...data.searchRfcs(['transport'])], ['RFC1'])
+})
+
+test('title words are searchable, alone and with keywords', async () => {
+  const data = await load({
+    RFC2015: keyworded('MIME Security with Pretty Good Privacy (PGP)', ['MIME-PGP']),
+    RFC2440: keyworded('OpenPGP Message Format', ['PGP', 'pretty good privacy']),
+    RFC1: keyworded('Unrelated', [])
+  })
+  const search = (q) => [...data.searchRfcs(q.split(' '))].sort()
+
+  // Title only: RFC2015's keywords don't contain these.
+  assert.deepEqual(search('security'), ['RFC2015'])
+  assert.deepEqual(search('secur'), ['RFC2015'])
+  // Punctuation is stripped from title words.
+  assert.deepEqual(search('pgp'), ['RFC2015', 'RFC2440'])
+  // One word from the title, one from the keywords.
+  assert.deepEqual(search('message privacy'), ['RFC2440'])
+  assert.deepEqual(search('unrelated'), ['RFC1'])
+})
+
 const titled = (title, status = 'current') => ({ ...rfc('ietf'), title, status })
 
 function numberData () {

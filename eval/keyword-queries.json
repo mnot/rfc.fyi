@@ -1,0 +1,565 @@
+{
+ "notes": "Build eval/keyword-queries.json: hand-written queries plus a seeded sample.\n\nThe hand-written ones are what I'd expect people to type into a title and\nkeyword box; the sample guards against that list being shaped to flatter one\nvariant. Sampled terms come half from title words and half from keyword words,\nrestricted to terms in 5-200 RFCs (topical, not \"protocol\" or \"internet\").\n",
+ "queries": [
+  {
+   "id": "issue-01",
+   "source": "issue",
+   "query": "pgp"
+  },
+  {
+   "id": "issue-02",
+   "source": "issue",
+   "query": "openpgp"
+  },
+  {
+   "id": "issue-03",
+   "source": "issue",
+   "query": "privacy"
+  },
+  {
+   "id": "issue-04",
+   "source": "issue",
+   "query": "cryptography"
+  },
+  {
+   "id": "issue-05",
+   "source": "issue",
+   "query": "pretty good privacy"
+  },
+  {
+   "id": "issue-06",
+   "source": "issue",
+   "query": "public-key cryptography"
+  },
+  {
+   "id": "issue-07",
+   "source": "issue",
+   "query": "mime"
+  },
+  {
+   "id": "topical-01",
+   "source": "topical",
+   "query": "quic congestion"
+  },
+  {
+   "id": "topical-02",
+   "source": "topical",
+   "query": "certificate revocation"
+  },
+  {
+   "id": "topical-03",
+   "source": "topical",
+   "query": "zone transfer"
+  },
+  {
+   "id": "topical-04",
+   "source": "topical",
+   "query": "http/2 header compression"
+  },
+  {
+   "id": "topical-05",
+   "source": "topical",
+   "query": "http/3 compression"
+  },
+  {
+   "id": "topical-06",
+   "source": "topical",
+   "query": "tls 1.3 handshake"
+  },
+  {
+   "id": "topical-07",
+   "source": "topical",
+   "query": "bgp route reflection"
+  },
+  {
+   "id": "topical-08",
+   "source": "topical",
+   "query": "dkim"
+  },
+  {
+   "id": "topical-09",
+   "source": "topical",
+   "query": "spf"
+  },
+  {
+   "id": "topical-10",
+   "source": "topical",
+   "query": "dmarc"
+  },
+  {
+   "id": "topical-11",
+   "source": "topical",
+   "query": "nat traversal"
+  },
+  {
+   "id": "topical-12",
+   "source": "topical",
+   "query": "turn relay"
+  },
+  {
+   "id": "topical-13",
+   "source": "topical",
+   "query": "pkce"
+  },
+  {
+   "id": "topical-14",
+   "source": "topical",
+   "query": "stateless address autoconfiguration"
+  },
+  {
+   "id": "topical-15",
+   "source": "topical",
+   "query": "neighbor discovery"
+  },
+  {
+   "id": "topical-16",
+   "source": "topical",
+   "query": "cbor"
+  },
+  {
+   "id": "topical-17",
+   "source": "topical",
+   "query": "cose"
+  },
+  {
+   "id": "topical-18",
+   "source": "topical",
+   "query": "path mtu discovery"
+  },
+  {
+   "id": "topical-19",
+   "source": "topical",
+   "query": "tcp retransmission timer"
+  },
+  {
+   "id": "topical-20",
+   "source": "topical",
+   "query": "explicit congestion notification"
+  },
+  {
+   "id": "topical-21",
+   "source": "topical",
+   "query": "dns over https"
+  },
+  {
+   "id": "topical-22",
+   "source": "topical",
+   "query": "dnssec validation"
+  },
+  {
+   "id": "topical-23",
+   "source": "topical",
+   "query": "starttls smtp"
+  },
+  {
+   "id": "topical-24",
+   "source": "topical",
+   "query": "imap"
+  },
+  {
+   "id": "topical-25",
+   "source": "topical",
+   "query": "http caching"
+  },
+  {
+   "id": "topical-26",
+   "source": "topical",
+   "query": "problem details"
+  },
+  {
+   "id": "topical-27",
+   "source": "topical",
+   "query": "web linking"
+  },
+  {
+   "id": "topical-28",
+   "source": "topical",
+   "query": "acme"
+  },
+  {
+   "id": "topical-29",
+   "source": "topical",
+   "query": "srtp"
+  },
+  {
+   "id": "topical-30",
+   "source": "topical",
+   "query": "multipath tcp"
+  },
+  {
+   "id": "topical-31",
+   "source": "topical",
+   "query": "jwt"
+  },
+  {
+   "id": "topical-32",
+   "source": "topical",
+   "query": "cubic"
+  },
+  {
+   "id": "topical-33",
+   "source": "topical",
+   "query": "svcb"
+  },
+  {
+   "id": "topical-34",
+   "source": "topical",
+   "query": "quic datagram"
+  },
+  {
+   "id": "topical-35",
+   "source": "topical",
+   "query": "messaging layer security"
+  },
+  {
+   "id": "general-01",
+   "source": "general",
+   "query": "tls"
+  },
+  {
+   "id": "general-02",
+   "source": "general",
+   "query": "oauth"
+  },
+  {
+   "id": "general-03",
+   "source": "general",
+   "query": "ipv6 address"
+  },
+  {
+   "id": "general-04",
+   "source": "general",
+   "query": "email authentication"
+  },
+  {
+   "id": "general-05",
+   "source": "general",
+   "query": "json"
+  },
+  {
+   "id": "general-06",
+   "source": "general",
+   "query": "uri"
+  },
+  {
+   "id": "general-07",
+   "source": "general",
+   "query": "sip"
+  },
+  {
+   "id": "general-08",
+   "source": "general",
+   "query": "bgp security"
+  },
+  {
+   "id": "general-09",
+   "source": "general",
+   "query": "multicast"
+  },
+  {
+   "id": "general-10",
+   "source": "general",
+   "query": "kerberos"
+  },
+  {
+   "id": "general-11",
+   "source": "general",
+   "query": "ldap"
+  },
+  {
+   "id": "general-12",
+   "source": "general",
+   "query": "snmp mib"
+  },
+  {
+   "id": "general-13",
+   "source": "general",
+   "query": "mpls"
+  },
+  {
+   "id": "general-14",
+   "source": "general",
+   "query": "ntp"
+  },
+  {
+   "id": "general-15",
+   "source": "general",
+   "query": "websocket"
+  },
+  {
+   "id": "general-16",
+   "source": "general",
+   "query": "cookie"
+  },
+  {
+   "id": "general-17",
+   "source": "general",
+   "query": "x.509"
+  },
+  {
+   "id": "general-18",
+   "source": "general",
+   "query": "utf-8"
+  },
+  {
+   "id": "general-19",
+   "source": "general",
+   "query": "unicode"
+  },
+  {
+   "id": "general-20",
+   "source": "general",
+   "query": "key exchange"
+  },
+  {
+   "id": "general-21",
+   "source": "general",
+   "query": "denial of service"
+  },
+  {
+   "id": "general-22",
+   "source": "general",
+   "query": "time"
+  },
+  {
+   "id": "general-23",
+   "source": "general",
+   "query": "rtp payload"
+  },
+  {
+   "id": "general-24",
+   "source": "general",
+   "query": "public-key"
+  },
+  {
+   "id": "general-25",
+   "source": "general",
+   "query": "end-to-end"
+  },
+  {
+   "id": "general-26",
+   "source": "general",
+   "query": "peer-to-peer"
+  },
+  {
+   "id": "general-27",
+   "source": "general",
+   "query": "key"
+  },
+  {
+   "id": "general-28",
+   "source": "general",
+   "query": "security considerations"
+  },
+  {
+   "id": "general-29",
+   "source": "general",
+   "query": "network management"
+  },
+  {
+   "id": "general-30",
+   "source": "general",
+   "query": "access control"
+  },
+  {
+   "id": "general-31",
+   "source": "general",
+   "query": "authentication"
+  },
+  {
+   "id": "general-32",
+   "source": "general",
+   "query": "compression"
+  },
+  {
+   "id": "general-33",
+   "source": "general",
+   "query": "routing"
+  },
+  {
+   "id": "general-34",
+   "source": "general",
+   "query": "encryption"
+  },
+  {
+   "id": "general-35",
+   "source": "general",
+   "query": "dns"
+  },
+  {
+   "id": "general-36",
+   "source": "general",
+   "query": "http"
+  },
+  {
+   "id": "general-37",
+   "source": "general",
+   "query": "ipsec"
+  },
+  {
+   "id": "general-38",
+   "source": "general",
+   "query": "vpn"
+  },
+  {
+   "id": "general-39",
+   "source": "general",
+   "query": "sensor"
+  },
+  {
+   "id": "general-40",
+   "source": "general",
+   "query": "iot"
+  },
+  {
+   "id": "sampled-01",
+   "source": "sampled",
+   "query": "sasl"
+  },
+  {
+   "id": "sampled-02",
+   "source": "sampled",
+   "query": "measurements"
+  },
+  {
+   "id": "sampled-03",
+   "source": "sampled",
+   "query": "store"
+  },
+  {
+   "id": "sampled-04",
+   "source": "sampled",
+   "query": "appn"
+  },
+  {
+   "id": "sampled-05",
+   "source": "sampled",
+   "query": "fast"
+  },
+  {
+   "id": "sampled-06",
+   "source": "sampled",
+   "query": "architectures"
+  },
+  {
+   "id": "sampled-07",
+   "source": "sampled",
+   "query": "native"
+  },
+  {
+   "id": "sampled-08",
+   "source": "sampled",
+   "query": "metric"
+  },
+  {
+   "id": "sampled-09",
+   "source": "sampled",
+   "query": "bootp"
+  },
+  {
+   "id": "sampled-10",
+   "source": "sampled",
+   "query": "owamp"
+  },
+  {
+   "id": "sampled-11",
+   "source": "sampled",
+   "query": "internationalization"
+  },
+  {
+   "id": "sampled-12",
+   "source": "sampled",
+   "query": "locator"
+  },
+  {
+   "id": "sampled-13",
+   "source": "sampled",
+   "query": "choosing"
+  },
+  {
+   "id": "sampled-14",
+   "source": "sampled",
+   "query": "status"
+  },
+  {
+   "id": "sampled-15",
+   "source": "sampled",
+   "query": "restful"
+  },
+  {
+   "id": "sampled-16",
+   "source": "sampled",
+   "query": "standard"
+  },
+  {
+   "id": "sampled-17",
+   "source": "sampled",
+   "query": "computing"
+  },
+  {
+   "id": "sampled-18",
+   "source": "sampled",
+   "query": "cache"
+  },
+  {
+   "id": "sampled-19",
+   "source": "sampled",
+   "query": "environment"
+  },
+  {
+   "id": "sampled-20",
+   "source": "sampled",
+   "query": "h248"
+  },
+  {
+   "id": "sampled-21",
+   "source": "sampled",
+   "query": "party"
+  },
+  {
+   "id": "sampled-22",
+   "source": "sampled",
+   "query": "abstract"
+  },
+  {
+   "id": "sampled-23",
+   "source": "sampled",
+   "query": "shared"
+  },
+  {
+   "id": "sampled-24",
+   "source": "sampled",
+   "query": "scheme"
+  },
+  {
+   "id": "sampled-25",
+   "source": "sampled",
+   "query": "modeling"
+  },
+  {
+   "id": "sampled-26",
+   "source": "sampled",
+   "query": "boot"
+  },
+  {
+   "id": "sampled-27",
+   "source": "sampled",
+   "query": "smiv2"
+  },
+  {
+   "id": "sampled-28",
+   "source": "sampled",
+   "query": "authenticated"
+  },
+  {
+   "id": "sampled-29",
+   "source": "sampled",
+   "query": "hypertext"
+  },
+  {
+   "id": "sampled-30",
+   "source": "sampled",
+   "query": "elliptic"
+  }
+ ]
+}

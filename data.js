@@ -13,7 +13,7 @@ export default class RfcData {
   refs = {} // references
   inRefs = {} // inbound references
   words = new Map() // index of word prefixes to RFCs containing them
-  keywords = new Map() // index of keyword phrases to RFCs containing them
+  keywords = new Map() // index of keyword word prefixes to RFCs containing them
   tagTypes = ['collection', 'status', 'stream', 'level', 'wg']
 
   constructor (doneCallback) {
@@ -60,9 +60,21 @@ export default class RfcData {
         }
       })
       // index titles and keywords
-      this.searchIndex(rfc.title.split(' '), rfcName, this.words)
-      this.searchIndex(rfc.keywords, rfcName, this.keywords)
+      this.searchIndex(this.searchWordsOf(rfc, 'title'), rfcName, this.words)
+      this.searchIndex(this.searchWordsOf(rfc, 'keywords'), rfcName, this.keywords)
     })
+  }
+
+  /* The words a search can match, for the title or the keywords.
+   *
+   * Keywords are phrases ("pretty good privacy"), so they are split too;
+   * indexed whole, only a phrase's first word could ever match (#34).
+   * Not (yet) split on `-` or `/`. In eval/keyword-score.py that helps some
+   * queries ("s/mime" under "mime") and swamps others (every "real-time"
+   * RFC under "time"), and the eval is too small to settle which wins. */
+  searchWordsOf (rfc, attr) {
+    if (attr === 'title') return rfc.title.split(' ')
+    return (rfc.keywords || []).flatMap(phrase => phrase.split(/\s+/))
   }
 
   rfcTag (rfc, tagType) {
@@ -229,12 +241,8 @@ export default class RfcData {
     const matchRfcs = new Set(index.get(searchPrefix))
     if (searchWord.length > this.prefixLen) {
       matchRfcs.forEach(rfcName => {
-        let hit = false
-        let fullItem = this.rfcs[rfcName][attr]
-        if (typeof (fullItem) === 'string') fullItem = fullItem.split(' ')
-        fullItem.forEach(item => {
-          if (this.cleanString(item).startsWith(searchWord)) hit = true
-        })
+        const hit = this.searchWordsOf(this.rfcs[rfcName], attr)
+          .some(item => this.cleanString(item).startsWith(searchWord))
         if (!hit) matchRfcs.delete(rfcName)
       })
     }
