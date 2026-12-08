@@ -1,7 +1,7 @@
 /* global history, caches */
 
 import * as util from './util.js'
-import RfcData from './data.js'
+import RfcData, { NO_WG } from './data.js'
 
 /* Rows shown in full-text mode. See showRfcs() for why this is a rank cap
  * and not a score floor. */
@@ -46,6 +46,8 @@ class RfcFyiUi {
     wg: '#cc6'
   }
 
+  // neutral for an absence, clear of link blue; white text on it is 7.5:1
+  noWgColour = '#555'
   obsoleteTarget = document.getElementById('obsolete')
   searchTarget = document.getElementById('search')
   clearSearchTarget = document.getElementById('clearSearch')
@@ -685,7 +687,8 @@ class RfcFyiUi {
       this.tagTargets[tagType] = {}
       // render the tag list
       const tagList = util.ownKeys(data.tags[tagType])
-      tagList.sort()
+      // the no-WG tag goes first, rather than lost among the n's
+      tagList.sort((a, b) => (b === NO_WG) - (a === NO_WG) || (a < b ? -1 : a > b ? 1 : 0))
       tagList.forEach(tagName => {
         const tagSpan = this.renderTag(tagType, tagName, targetDiv, this.clickTagHandlerFactory)
         this.tagTargets[tagType][tagName] = tagSpan
@@ -697,12 +700,15 @@ class RfcFyiUi {
   renderTag (tagType, tagName, target, clickHandlerFactory) {
     const tagData = data.tags[tagType][tagName]
     const interactive = clickHandlerFactory !== undefined
-    const tagContent = document.createTextNode(tagName)
+    const isNoWg = tagType === 'wg' && tagName === NO_WG
+    const tagContent = document.createTextNode(isNoWg ? 'no WG' : tagName)
     const tagSpan = document.createElement(interactive ? 'button' : 'span')
     if (interactive) tagSpan.type = 'button'
     tagSpan.appendChild(tagContent)
     tagSpan.classList.add('tag')
-    tagSpan.style.backgroundColor = tagData.colour || this.tagColours[tagType] || util.genColour(tagName)
+    tagSpan.style.backgroundColor = isNoWg
+      ? this.noWgColour
+      : tagData.colour || this.tagColours[tagType] || util.genColour(tagName)
     tagSpan.style.color = util.revColour(tagSpan.style.backgroundColor)
     if (interactive) {
       tagSpan.setAttribute('aria-pressed', 'false')
@@ -760,7 +766,7 @@ class RfcFyiUi {
         }
       }
       data.tagTypes.forEach(tagType => {
-        const tagName = data.rfcs[rfcName][tagType]
+        const tagName = data.rfcTag(data.rfcs[rfcName], tagType)
         if (tagName) {
           relevantTags[tagType].add(tagName)
         }

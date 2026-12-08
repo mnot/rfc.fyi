@@ -1,5 +1,9 @@
 import * as util from './util.js'
 
+// The WG tag for RFCs that came from no WG -- AD-sponsored, and everything
+// outside the IETF stream -- so they can be filtered on like any other.
+export const NO_WG = 'none'
+
 export default class RfcData {
   prefixLen = 3
 
@@ -42,7 +46,7 @@ export default class RfcData {
       const rfc = this.rfcs[rfcName]
       // tags
       this.tagTypes.forEach(tagType => {
-        const tagName = rfc[tagType]
+        const tagName = this.rfcTag(rfc, tagType)
         if (tagName) {
           if (!this.tags) this.tags = {}
           if (!this.tags[tagType]) this.tags[tagType] = {}
@@ -59,6 +63,11 @@ export default class RfcData {
       this.searchIndex(rfc.title.split(' '), rfcName, this.words)
       this.searchIndex(rfc.keywords, rfcName, this.keywords)
     })
+  }
+
+  rfcTag (rfc, tagType) {
+    if (tagType === 'wg') return rfc.wg || NO_WG
+    return rfc[tagType]
   }
 
   searchIndex (words, inputId, index) {
