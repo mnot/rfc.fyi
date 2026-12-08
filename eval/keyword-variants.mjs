@@ -9,7 +9,8 @@
  * tokeniser swapped out; variant B is checked against the real data.js on
  * every query, so a drift between the two fails loudly.
  *
- *   node eval/keyword-variants.mjs eval/keyword-queries.json > out.json
+ *   node eval/keyword-variants.mjs eval/keyword-queries.json \
+ *     > eval/keyword-judgements/results.json
  */
 
 import fs from 'node:fs'
@@ -101,7 +102,10 @@ for (const q of queries) {
   }
   results.push(row)
 }
-const meta = Object.fromEntries(data.allRfcs.map(n => [n, {
-  status: data.rfcs[n].status, title: data.rfcs[n].title, keywords: data.rfcs[n].keywords
-}]))
+// Status only, for the RFCs returned: it's all keyword-score.py needs to
+// apply the site's default view, and the judges' context comes from
+// keyword-judge-prep.py instead.
+const returned = new Set(results.flatMap(r => Object.values(r.results).flat()))
+const meta = Object.fromEntries([...returned].sort(data.rfcSort)
+  .map(n => [n, { status: data.rfcs[n].status }]))
 process.stdout.write(JSON.stringify({ results, meta }))

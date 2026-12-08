@@ -9,10 +9,14 @@ returns, so the added hits can be compared against it. Grades: 2 relevant,
 Recall is relative to the pool (A + B + C), so it can only say how much of
 what *any* variant finds each one finds -- not what none of them finds.
 
-Judges were Sonnet subagents, one per pair, blind to the variant, given the
-title, keywords and abstract. eval/keyword-judgements/ holds the run: the
-search results (results.json, from keyword-variants.mjs), the sampling plan,
-the judge batches and their grades. To reproduce the numbers:
+The pipeline, and what eval/keyword-judgements/ keeps from each step:
+
+  keyword-variants.mjs   search results            results.json
+  keyword-judge-prep.py  sampling plan, batch keys plan.json, batch<N>.jsonl
+  judges                 grades                    out<N>.jsonl
+
+Judges were Claude Sonnet subagents, one grade per pair, blind to the
+variant; keyword-judge-prompt.md has the prompt. To reproduce the numbers:
 
   python3 eval/keyword-score.py eval/keyword-judgements/results.json \\
     eval/keyword-judgements/plan.json eval/keyword-judgements [--all]

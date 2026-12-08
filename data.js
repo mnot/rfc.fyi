@@ -69,8 +69,9 @@ export default class RfcData {
    *
    * Keywords are phrases ("pretty good privacy"), so they are split too;
    * indexed whole, only a phrase's first word could ever match (#34).
-   * Not split on `-` or `/`: measured in eval/keyword-score.py, that mostly
-   * adds noise, e.g. every "real-time" RFC under "time". */
+   * Not (yet) split on `-` or `/`. In eval/keyword-score.py that helps some
+   * queries ("s/mime" under "mime") and swamps others (every "real-time"
+   * RFC under "time"), and the eval is too small to settle which wins. */
   searchWordsOf (rfc, attr) {
     if (attr === 'title') return rfc.title.split(' ')
     return (rfc.keywords || []).flatMap(phrase => phrase.split(/\s+/))

@@ -75,3 +75,29 @@ test('keywords are not split on hyphens', async () => {
   assert.deepEqual([...data.searchRfcs(['real-time'])], ['RFC1'])
   assert.deepEqual([...data.searchRfcs(['transport'])], ['RFC1'])
 })
+
+test('title words are searchable, alone and with keywords', async () => {
+  const data = await load({
+    RFC2015: titled('MIME Security with Pretty Good Privacy (PGP)', ['MIME-PGP']),
+    RFC2440: titled('OpenPGP Message Format', ['PGP', 'pretty good privacy']),
+    RFC1: titled('Unrelated', [])
+  })
+  const search = (q) => [...data.searchRfcs(q.split(' '))].sort()
+
+  // Title only: RFC2015's keywords don't contain these.
+  assert.deepEqual(search('security'), ['RFC2015'])
+  assert.deepEqual(search('secur'), ['RFC2015'])
+  // Punctuation is stripped from title words.
+  assert.deepEqual(search('pgp'), ['RFC2015', 'RFC2440'])
+  // One word from the title, one from the keywords.
+  assert.deepEqual(search('message privacy'), ['RFC2440'])
+  assert.deepEqual(search('unrelated'), ['RFC1'])
+})
+
+test('a number finds that RFC', async () => {
+  const data = await load({
+    RFC2440: titled('OpenPGP Message Format', []),
+    RFC4880: titled('OpenPGP Message Format', [])
+  })
+  assert.deepEqual([...data.searchRfcs(['4880'])], ['RFC4880'])
+})
