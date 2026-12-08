@@ -7,6 +7,14 @@ import RfcData from './data.js'
  * and not a score floor. */
 const SEMANTIC_ROW_CAP = 50
 
+/* Chunks taken from the probed clusters (2,400-4,800 of them) before they
+ * collapse to RFC rows. More chunks give an RFC more sections to be ranked
+ * on, which is where this pays: over the labelled queries with obsoleted
+ * RFCs hidden, recall@10 goes 0.743 -> 0.824 and MRR 0.657 -> 0.715 from
+ * 200 chunks, and both are flat from about 750 to the whole pool
+ * (eval/rerank.py --limit). Selecting them costs under a millisecond. */
+const SEMANTIC_CHUNK_LIMIT = 1000
+
 class RfcFyiUi {
   verbose = false // whether we're showing obsolete, etc.
   params // the URL parameters
@@ -335,7 +343,7 @@ class RfcFyiUi {
         this.refreshModelHint()
       }
       this.ftStatus('Searching\u2026')
-      const hits = await this.engine.search(query, { limit: 200 })
+      const hits = await this.engine.search(query, { limit: SEMANTIC_CHUNK_LIMIT })
 
       // Collapse chunk hits to RFC rows, best chunk first within each, and
       // order the rows by their best chunk. rfc.fyi is a finder: the row is
@@ -396,22 +404,23 @@ class RfcFyiUi {
    * most-cited RFC outweighs the whole title term. In ietf-llm's port of
    * this ranking, TLS 1.3, inheriting the citations of everything it
    * obsoletes, beat RFC 9001 for a QUIC key-update query that 9001 answered
-   * better (#71). Here it takes MRR 0.563 -> 0.597 with recall unchanged,
-   * and caps from 50 to 200 do about as well, but over 87 queries that gain
-   * is not clear of noise (bootstrap interval -0.016 to +0.085). The
-   * displayed reference count and the reference-count sort stay uncapped.
+   * better (#71). Here it takes MRR 0.603 -> 0.646 at a cost of 0.01
+   * recall@10, and caps from 50 to 200 do about as well, but over 87 queries
+   * that gain is not clear of noise (bootstrap interval -0.019 to +0.106).
+   * The displayed reference count and the reference-count sort stay
+   * uncapped.
    *
    * Measured over the 87 labelled queries (eval/rerank.py, which retrieves
    * as runSemanticSearch does) against ranking on the best passage alone:
-   * recall@10 goes 0.644 -> 0.755, MRR 0.425 -> 0.597, median rank of the
-   * first relevant RFC 4 -> 2. Split in half the gain holds on each
-   * independently (0.659 -> 0.750, 0.628 -> 0.760), so it is not the
+   * recall@10 goes 0.644 -> 0.830, MRR 0.426 -> 0.646, median rank of the
+   * first relevant RFC 4 -> 1. Split in half the gain holds on each
+   * independently (0.659 -> 0.830, 0.628 -> 0.829), so it is not the
    * coefficients fitting the set.
    *
    * The weights sit on a plateau: over title 0-0.20, citations 0-0.05 and
-   * caps of 50 to none, nothing beats these settings by more than 0.01 MRR.
-   * Retrieval is the larger limit -- the 200 chunks searched leave about 9%
-   * of relevant RFCs with no candidate at all.
+   * caps of 50 to none, nothing beats these settings by more than about 0.01
+   * MRR. About 6% of relevant RFCs get no candidate chunk at all, so that
+   * part of the gap is retrieval's, not ranking's.
    */
   rowScore (query, rfcName, hits) {
     const top = hits.slice(0, 3)

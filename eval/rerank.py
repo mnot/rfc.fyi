@@ -4,8 +4,8 @@
 Reproduces the numbers behind the row scoring in `client.js`. The retrieval
 half is held fixed and only the way chunk scores become an RFC ordering
 varies. Retrieval mirrors the browser: each query embedded on its own, IVF
-over the published int8 clusters at the manifest's nprobe, the best 200
-chunks, one hit per section, and only RFCs the metadata knows.
+over the published int8 clusters at the manifest's nprobe, the best
+SEMANTIC_CHUNK_LIMIT chunks, one hit per section, and only RFCs the metadata knows.
 
     ./eval/rerank.py                      # against index/
     ./eval/rerank.py --index index --folds 2
@@ -204,8 +204,8 @@ def main():
     ap.add_argument(
         "--limit",
         type=int,
-        default=200,
-        help="chunks per query, as client.js; 0 for all",
+        default=1000,
+        help="chunks per query, as SEMANTIC_CHUNK_LIMIT in client.js; 0 for all",
     )
     ap.add_argument("--folds", type=int, default=2, help="0 to skip the split")
     ap.add_argument("--watch-query", default="HTTP caching")
