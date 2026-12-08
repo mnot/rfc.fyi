@@ -32,6 +32,7 @@ class RfcFyiUi {
   semanticTotal = 0 // rows before the rank cap, for an honest count
   semanticTimer = null
   semanticToken = 0
+  semanticPending = false // scheduled or running, and not yet superseded
   // Hoisted out of showRfcs, which took it as an argument defaulting to true
   // while six of its eight call sites passed nothing -- so choosing "sort by
   // number" and then typing another character silently reverted to refs.
@@ -141,7 +142,7 @@ class RfcFyiUi {
     // search
     const search = this.params.get('search') || ''
     this.searchTarget.value = search
-    this.searchWords = search.split(' ').filter(word => word)
+    this.searchWords = search.split(/\s+/).filter(word => word)
 
     // verbose
     this.verbose = this.params.has('obsolete')
@@ -325,11 +326,27 @@ class RfcFyiUi {
    */
   scheduleSemanticSearch (query) {
     clearTimeout(this.semanticTimer)
+    this.semanticPending = true
     this.semanticTimer = setTimeout(() => this.runSemanticSearch(query), 200)
+  }
+
+  // Drop a search whose results are no longer wanted: scheduled, running, or
+  // finished but still showing its status ("unavailable" sticks otherwise).
+  // Bumping the token makes a running one return without touching the list,
+  // so its status is cleared here. Forgetting semanticFor lets prefetch
+  // progress show again, and means the next word search runs afresh.
+  cancelSemanticSearch () {
+    if (!this.semanticPending && this.semanticFor === null) return
+    clearTimeout(this.semanticTimer)
+    this.semanticToken++
+    this.semanticPending = false
+    this.semanticFor = null
+    this.ftStatus('')
   }
 
   async runSemanticSearch (query) {
     const token = ++this.semanticToken
+    const current = () => token === this.semanticToken
     // Everything here is lazy on purpose. The engine pulls ~1.6 MiB of
     // centroids and the model ~32 MiB, and someone who never ticks the box
     // should pay for neither.
@@ -338,12 +355,13 @@ class RfcFyiUi {
         this.ftStatus('Loading search index\u2026')
         const { SemanticSearch } = await import('./search.js')
         const engine = await SemanticSearch.create({
-          onProgress: (event) => this.ftProgress(event)
+          onProgress: (event) => { if (current()) this.ftProgress(event) }
         })
         await engine.loadModel()
         this.engine = engine
         this.refreshModelHint()
       }
+      if (!current()) return // superseded while the engine loaded
       this.ftStatus('Searching\u2026')
       const hits = await this.engine.search(query, { limit: SEMANTIC_CHUNK_LIMIT })
 
@@ -367,7 +385,8 @@ class RfcFyiUi {
         if (!byRfc.has(name)) byRfc.set(name, [])
         byRfc.get(name).push(hit)
       })
-      if (token !== this.semanticToken) return // superseded while in flight
+      if (!current()) return // superseded while in flight
+      this.semanticPending = false
       this.semanticHits = byRfc
       const score = new Map()
       byRfc.forEach((hits, name) => score.set(name, this.rowScore(query, name, hits)))
@@ -378,7 +397,8 @@ class RfcFyiUi {
       this.showRfcs()
     } catch (err) {
       console.error('[search] full-text search failed:', err)
-      if (token !== this.semanticToken) return
+      if (!current()) return
+      this.semanticPending = false
       this.semanticFor = query
       this.semanticHits = new Map()
       this.semanticOrder = []
@@ -465,16 +485,25 @@ class RfcFyiUi {
     // RFC number would show an arbitrary slice in numeric order, which is
     // meaningless in a way it never is over the complete set prefix search
     // returns. So the control goes away rather than becoming a third option.
+    //
     // A search that is only RFC numbers is a lookup, so full-text mode
     // doesn't apply and the list is in number order, which is how someone
     // typing "91" will scan it.
-    const numberQuery = data.isNumberQuery(this.searchWords)
+    const parsed = data.parseQuery(this.searchWords)
+    const numberQuery = parsed.numbers.length !== 0 && parsed.words.length === 0
     const semantic = this.fullText && this.searchWords.length !== 0 && !numberQuery
     document.getElementById('sort').hidden = semantic || numberQuery
     document.getElementById('sortRelevance').hidden = !semantic
     document.getElementById('sortNumeric').hidden = !numberQuery
-    const parsed = data.parseQuery(this.searchWords)
-    const exactRfcs = data.exactRfcs(this.searchWords)
+    // Typing "RFC 9110" in full-text mode schedules a search for "RFC"
+    // before the number arrives.
+    if (numberQuery) this.cancelSemanticSearch()
+    const exactRfcs = data.exactRfcs(parsed)
+    // Number lookups show obsoleted RFCs regardless, struck through; asking
+    // for one by number is asking for it, and so is naming one exactly. The
+    // facets use the same test, or they offer nothing for a row that's shown.
+    const shown = name => this.verbose || numberQuery || exactRfcs.has(name) ||
+      data.rfcs[name].status !== 'obsoleted'
 
     let searchedRfcs = new Set()
     let taggedRfcs = new Set()
@@ -505,7 +534,7 @@ class RfcFyiUi {
           relevantRfcs = new Set(rfcList)
         }
       } else {
-        searchedRfcs = data.searchRfcs(this.searchWords)
+        searchedRfcs = data.searchRfcs(parsed)
         relevantRfcs = util.intersect(taggedRfcs, searchedRfcs)
         rfcList = Array.from(relevantRfcs)
         if (numberQuery) {
@@ -518,13 +547,9 @@ class RfcFyiUi {
         // Stable, so this keeps the order within each group.
         rfcList.sort((a, b) => exactRfcs.has(b) - exactRfcs.has(a))
       }
-      // Number lookups show obsoleted RFCs regardless, struck through; asking
-      // for one by number is asking for it. Filter before any truncation, or
-      // a capped list silently returns fewer than it promised.
-      if (!this.verbose && !numberQuery) {
-        rfcList = rfcList.filter(item =>
-          exactRfcs.has(item) || data.rfcs[item].status !== 'obsoleted')
-      }
+      // Filter before any truncation, or a capped list silently returns
+      // fewer than it promised.
+      rfcList = rfcList.filter(shown)
       if (semantic) {
         // Cap by rank, not by score. Cosine scores here do not separate
         // relevant from irrelevant at all -- measured over the query set,
@@ -557,9 +582,9 @@ class RfcFyiUi {
       }
       this.showTags(relevantTags, true)
     } else if (this.activeTags.has('collection')) { // show a collection
-      this.showRelevantTags(relevantRfcs)
+      this.showRelevantTags(relevantRfcs, shown)
     } else if (this.searchWords.length === 0) { // just tags
-      this.showRelevantTags(taggedRfcs)
+      this.showRelevantTags(taggedRfcs, shown)
     } else { // search (and possibly tags), but only worry about search terms
       // The unfiltered result set, so the facets offer what is actually
       // there to narrow to. In full-text mode `searchedRfcs` is never
@@ -567,7 +592,7 @@ class RfcFyiUi {
       // level filters silently disappear exactly when a broad semantic
       // result most needs narrowing.
       this.showRelevantTags(semantic ? new Set(this.semanticOrder) : searchedRfcs,
-        this.verbose || numberQuery)
+        shown)
     }
 
     // count
@@ -585,8 +610,11 @@ class RfcFyiUi {
     const emptyTarget = document.getElementById('empty')
     if (emptyTarget) {
       if (userInput && !pending && rfcList.length === 0) {
+        // With filters active the RFC may well exist; the filters removed it.
         emptyTarget.textContent = numberQuery
-          ? 'No RFC has that number.'
+          ? this.activeTags.size === 0
+            ? 'No RFC has that number.'
+            : 'No RFC with that number matches the filters.'
           : this.verbose
             ? 'No RFCs match. Try a broader term, check the spelling, or pick a collection.'
             : 'No RFCs match. Try a broader term, or tick “Show obsolete and historic RFCs” to include older ones.'
@@ -768,7 +796,8 @@ class RfcFyiUi {
     }
   }
 
-  showRelevantTags (rfcSet, includeObsolete = this.verbose) {
+  // `shown` decides which RFCs count, so the facets match the rows listed.
+  showRelevantTags (rfcSet, shown) {
     const relevantTags = {}
     data.tagTypes.forEach(tagType => {
       relevantTags[tagType] = new Set()
@@ -776,11 +805,7 @@ class RfcFyiUi {
       if (activeTag) relevantTags[tagType].add(activeTag)
     })
     rfcSet.forEach(rfcName => {
-      if (!includeObsolete) {
-        if (data.rfcs[rfcName].status === 'obsoleted') {
-          return
-        }
-      }
+      if (!shown(rfcName)) return
       data.tagTypes.forEach(tagType => {
         const tagName = data.rfcTag(data.rfcs[rfcName], tagType)
         if (tagName) {
@@ -811,7 +836,7 @@ class RfcFyiUi {
 
   searchInput () {
     const searchText = document.getElementById('search').value
-    ui.searchWords = searchText.split(' ').filter(word => word)
+    ui.searchWords = searchText.split(/\s+/).filter(word => word)
     ui.showRfcs()
   }
 

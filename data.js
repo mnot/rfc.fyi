@@ -150,10 +150,11 @@ export default class RfcData {
   }
 
   // An RFC number as people type it: "9110", "rfc9110", or the zero-padded
-  // "0793" of the four-digit era. Returns the digits without the padding --
-  // '' for zeros alone, which no RFC number starts with -- or null.
+  // "0793" of the four-digit era. Punctuation pasted along with it, as in
+  // "(RFC 9110)," goes. Returns the digits without the padding -- '' for
+  // zeros alone, which no RFC number starts with -- or null.
   parseNumber (word) {
-    const match = /^(?:rfc)?(\d+)$/i.exec(word)
+    const match = /^\(?(?:rfc)?(\d+)[).,;:]*$/i.exec(word)
     return match ? match[1].replace(/^0+/, '') : null
   }
 
@@ -167,7 +168,7 @@ export default class RfcData {
       const number = this.parseNumber(word)
       if (number !== null) {
         if (number !== '') numbers.push(number)
-      } else if (!(/^rfc$/i.test(word) && i + 1 < searchWords.length &&
+      } else if (!(/^\(?rfc$/i.test(word) && i + 1 < searchWords.length &&
           this.parseNumber(searchWords[i + 1]) !== null)) {
         words.push(word)
       }
@@ -175,15 +176,20 @@ export default class RfcData {
     return { numbers, words }
   }
 
-  isNumberQuery (searchWords) {
-    const { numbers, words } = this.parseQuery(searchWords)
+  // These take the search as words or as parseQuery() has already split it.
+  asParsed (query) {
+    return Array.isArray(query) ? this.parseQuery(query) : query
+  }
+
+  isNumberQuery (query) {
+    const { numbers, words } = this.asParsed(query)
     return numbers.length > 0 && words.length === 0
   }
 
   // The RFCs the search names exactly, which are listed first and never
   // hidden as obsolete.
-  exactRfcs (searchWords) {
-    return new Set(this.parseQuery(searchWords).numbers
+  exactRfcs (query) {
+    return new Set(this.asParsed(query).numbers
       .map(number => `RFC${number}`)
       .filter(name => name in this.rfcs))
   }
@@ -198,8 +204,8 @@ export default class RfcData {
     return new Set(this.allRfcs.filter(name => name.startsWith(exact)))
   }
 
-  searchRfcs (searchWords) {
-    const { numbers, words } = this.parseQuery(searchWords)
+  searchRfcs (query) {
+    const { numbers, words } = this.asParsed(query)
     let filteredRfcs = new Set(this.allRfcs)
     // Numbers are alternatives to each other ("9110 9111" lists both), and
     // together narrow whatever the words match.
@@ -208,7 +214,7 @@ export default class RfcData {
         (acc, number) => util.union(acc, this.numberMatches(number)), new Set())
     }
     words.forEach(searchWord => {
-      if (searchWord.length >= this.prefixLen || searchWords.length === 1) {
+      if (searchWord.length >= this.prefixLen || numbers.length + words.length === 1) {
         const wordRfcs = this.searchLookup(searchWord, this.words, 'title')
         const keywordRfcs = this.searchLookup(searchWord, this.keywords, 'keywords')
         filteredRfcs = util.intersect(filteredRfcs, util.union(wordRfcs, keywordRfcs))

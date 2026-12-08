@@ -101,3 +101,22 @@ test('exact matches are the numbers that name an RFC', async () => {
   const data = await numberData()
   assert.deepEqual([...data.exactRfcs(['rfc', '911', 'http', '912'])], ['RFC911'])
 })
+
+test('RFC numbers survive the punctuation they are pasted with', async () => {
+  const data = await numberData()
+  assert.equal(data.parseNumber('9110.'), '9110')
+  assert.equal(data.parseNumber('RFC9110,'), '9110')
+  assert.equal(data.parseNumber('(RFC9110);'), '9110')
+  assert.equal(data.parseNumber('9110a'), null)
+  assert.deepEqual(data.parseQuery(['(RFC', '9110),']), { numbers: ['9110'], words: [] })
+  assert.deepEqual([...data.searchRfcs(['RFC', '911.'])].sort(data.rfcSort),
+    ['RFC911', 'RFC9110', 'RFC9111', 'RFC9113'])
+})
+
+test('searches can be passed already parsed', async () => {
+  const data = await numberData()
+  const parsed = data.parseQuery(['http', '911'])
+  assert.deepEqual([...data.searchRfcs(parsed)], [...data.searchRfcs(['http', '911'])])
+  assert.equal(data.isNumberQuery(data.parseQuery(['rfc', '91'])), true)
+  assert.deepEqual([...data.exactRfcs(data.parseQuery(['911']))], ['RFC911'])
+})
