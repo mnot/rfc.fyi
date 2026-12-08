@@ -391,21 +391,32 @@ class RfcFyiUi {
    * a document needs several good passages to lead, and one strong passage no
    * longer carries a whole RFC.
    *
-   * Measured over the 87 labelled queries (eval/rerank.py): recall@10 goes
-   * 0.649 -> 0.789, MRR 0.433 -> 0.563, median rank of the first relevant RFC
-   * 4 -> 2. Split in half the gain holds on each independently (0.648 ->
-   * 0.795, 0.651 -> 0.783), so it is not the coefficients fitting the set.
+   * The citation count is capped at 100 (about the 98th percentile) before
+   * log1p, because log1p has no ceiling: uncapped, the spread from median to
+   * most-cited RFC outweighs the whole title term. In ietf-llm's port of
+   * this ranking, TLS 1.3, inheriting the citations of everything it
+   * obsoletes, beat RFC 9001 for a QUIC key-update query that 9001 answered
+   * better (#71). The displayed reference count and the reference-count sort
+   * stay uncapped.
    *
-   * Both weights are on narrow ridges, so re-run the sweep before moving
-   * them. Title peaks between 0.05 and 0.10 and falls off hard above: 0.20
-   * scores 0.707 on its own, worse than using no title at all. Citations at
-   * 0.05 lose 0.20 by promoting RFCs on citation count alone.
+   * Measured over the 87 labelled queries (eval/rerank.py) against ranking on
+   * the best passage alone: recall@10 goes 0.649 -> 0.818, MRR 0.433 ->
+   * 0.682, median rank of the first relevant RFC 4 -> 1. Split in half the
+   * gain holds on each independently (0.648 -> 0.830, 0.651 -> 0.806), so it
+   * is not the coefficients fitting the set.
+   *
+   * All three settings are on narrow ridges, so re-run the sweep before
+   * moving them. Title peaks between 0.05 and 0.10 and falls off hard above:
+   * 0.20 scores 0.707 on its own, worse than using no title at all.
+   * Citations at 0.05 lose 0.14 by promoting RFCs on citation count alone.
+   * The cap gains MRR from 50 to 200 and peaks at 100; below 50 it starts
+   * costing recall.
    */
   rowScore (query, rfcName, hits) {
     const top = hits.slice(0, 3)
     const passages = top.reduce((sum, hit) => sum + hit.score, 0) / 3
     const title = this.titleOverlap(query, (data.rfcs[rfcName] || {}).title)
-    const cited = Math.log1p(data.obsoleteRefs.get(rfcName) || 0)
+    const cited = Math.log1p(Math.min(data.obsoleteRefs.get(rfcName) || 0, 100))
     return passages + 0.1 * title + 0.02 * cited
   }
 

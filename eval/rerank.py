@@ -60,18 +60,35 @@ def load_index(index_dir):
     return manifest, vectors, ids, centroids, members
 
 
-def incoming_citations(path):
-    """How many RFCs cite each RFC. What the site's reference counts show."""
-    with open(path, encoding="utf-8") as fh:
+def citation_counts(refs_path, rfcs_path):
+    """Inbound references to each RFC plus, recursively, to everything it
+    obsoletes. Mirrors `calculateObsoleteRefs` in data.js, which feeds both
+    the ranking and the reference counts the site shows."""
+    with open(refs_path, encoding="utf-8") as fh:
         refs = json.load(fh)
-    counts = collections.Counter()
+    with open(rfcs_path, encoding="utf-8") as fh:
+        rfcs = json.load(fh)
+    direct = collections.Counter()
     for kinds in refs.values():
-        for targets in kinds.values():
-            for target in targets:
+        for kind in ("normative", "informative"):
+            for target in kinds.get(kind, []):
                 num = str(target).upper().removeprefix("RFC")
-                if num.isdigit():
-                    counts[int(num)] += 1
-    return counts
+                name = f"RFC{int(num)}" if num.isdigit() else None
+                if name in rfcs:
+                    direct[name] += 1
+    totals = {}
+
+    def total(name):
+        if name not in totals:
+            obsoletes = rfcs.get(name, {}).get("obsoletes", [])
+            totals[name] = direct[name] + sum(total(o) for o in obsoletes)
+        return totals[name]
+
+    return {
+        int(name.removeprefix("RFC")): total(name)
+        for name in rfcs
+        if name.removeprefix("RFC").isdigit()
+    }
 
 
 def load_titles(path):
@@ -94,11 +111,17 @@ def schemes(titles, citations):
             return 0.0
         return sum(1 for w in words if w in haystack) / len(words)
 
-    def cited(rfc):
-        return math.log1p(citations.get(rfc, 0))
+    def cited(rfc, cap=None):
+        count = citations.get(rfc, 0)
+        return math.log1p(count if cap is None else min(count, cap))
 
     def top(scores, n=3):
         return sorted(scores, reverse=True)[:n]
+
+    def capped(cap):
+        return lambda s, q, r: (
+            sum(top(s)) / 3 + 0.10 * title_overlap(q, r) + 0.02 * cited(r, cap)
+        )
 
     return {
         "best chunk": lambda s, q, r: max(s),
@@ -110,13 +133,11 @@ def schemes(titles, citations):
         "+ 0.10 title": lambda s, q, r: sum(top(s)) / 3 + 0.10 * title_overlap(q, r),
         "+ 0.15 title": lambda s, q, r: sum(top(s)) / 3 + 0.15 * title_overlap(q, r),
         "+ 0.20 title": lambda s, q, r: sum(top(s)) / 3 + 0.20 * title_overlap(q, r),
-        "0.10 title + cites": lambda s, q, r: (
-            sum(top(s)) / 3 + 0.10 * title_overlap(q, r) + 0.02 * cited(r)
-        ),
+        "0.10 title + cites": capped(None),
+        # Citation count capped before log1p; the weight stays at 0.02.
+        **{f"cites cap {cap}": capped(cap) for cap in (25, 50, 200, 500)},
         # What client.js implements.
-        "shipped": lambda s, q, r: (
-            sum(top(s)) / 3 + 0.20 * title_overlap(q, r) + 0.02 * cited(r)
-        ),
+        "shipped": capped(100),
     }
 
 
@@ -167,7 +188,7 @@ def main():
 
     with open(args.queries, encoding="utf-8") as fh:
         queries = json.load(fh)["queries"]
-    ranking = schemes(load_titles(args.rfcs), incoming_citations(args.refs))
+    ranking = schemes(load_titles(args.rfcs), citation_counts(args.refs, args.rfcs))
 
     embedder = Embedder(
         manifest["model"]["id"].split("/")[-1].replace("-en-v1.5", ""),
@@ -192,14 +213,17 @@ def main():
     )
 
     head = f"{'scheme':<18} {'recall@10':>9} {'MRR':>6} {'median':>7}"
-    head += "".join(f"{'fold ' + chr(65 + f):>8}" for f in range(len(folds)))
+    head += "".join(
+        f"{'fold ' + chr(65 + f) + ' r/MRR':>14}" for f in range(len(folds))
+    )
     print(f"\n{head}   RFC {args.watch_rfc} for {args.watch_query!r}")
     print("-" * (len(head) + 34))
     for name, fn in ranking.items():
         recall, mrr, median = score_scheme(fn, cases, range(len(cases)))
         row = f"{name:<18} {recall:>9.3f} {mrr:>6.3f} {median:>7}"
         for fold in folds:
-            row += f"{score_scheme(fn, cases, fold)[0]:>8.3f}"
+            f_recall, f_mrr, _ = score_scheme(fn, cases, fold)
+            row += f"{f_recall:>8.3f}/{f_mrr:.3f}"
         order = sorted(watched, key=lambda r: -fn(watched[r], args.watch_query, r))
         seen = order.index(args.watch_rfc) + 1 if args.watch_rfc in order else None
         print(f"{row}   #{seen}")
