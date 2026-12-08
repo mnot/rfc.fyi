@@ -46,7 +46,8 @@ class RfcFyiUi {
     wg: '#cc6'
   }
 
-  noWgColour = '#66c' // the complement of the WG colour, to set it apart
+  // across the wheel from the WG colour, to set it apart, but clear of link blue
+  noWgColour = '#96a'
   obsoleteTarget = document.getElementById('obsolete')
   searchTarget = document.getElementById('search')
   clearSearchTarget = document.getElementById('clearSearch')
