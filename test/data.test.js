@@ -49,3 +49,29 @@ test('the no-WG tag is not stored on the RFC itself', async () => {
   assert.equal(data.rfcs.RFC2.wg, undefined)
   assert.equal(data.rfcTag(data.rfcs.RFC2, 'wg'), NO_WG)
 })
+
+const titled = (title, keywords) => ({ ...rfc('ietf'), title, keywords })
+
+test('every word of a keyword phrase is searchable (#34)', async () => {
+  const data = await load({
+    RFC2440: titled('OpenPGP Message Format', ['PGP', 'pretty good privacy']),
+    RFC4880: titled('OpenPGP Message Format', ['public-key cryptography']),
+    RFC1: titled('Unrelated', ['electronic mail'])
+  })
+  const search = (q) => [...data.searchRfcs(q.split(' '))].sort()
+
+  assert.deepEqual(search('privacy'), ['RFC2440'])
+  assert.deepEqual(search('pretty good privacy'), ['RFC2440'])
+  assert.deepEqual(search('cryptography'), ['RFC4880'])
+  assert.deepEqual(search('public-key cryptography'), ['RFC4880'])
+  // Prefixes still match, and the first word works as it always did.
+  assert.deepEqual(search('crypto'), ['RFC4880'])
+  assert.deepEqual(search('pretty'), ['RFC2440'])
+})
+
+test('keywords are not split on hyphens', async () => {
+  const data = await load({ RFC1: titled('Unrelated', ['real-time transport']) })
+  assert.deepEqual([...data.searchRfcs(['time'])], [])
+  assert.deepEqual([...data.searchRfcs(['real-time'])], ['RFC1'])
+  assert.deepEqual([...data.searchRfcs(['transport'])], ['RFC1'])
+})
