@@ -465,9 +465,16 @@ class RfcFyiUi {
     // RFC number would show an arbitrary slice in numeric order, which is
     // meaningless in a way it never is over the complete set prefix search
     // returns. So the control goes away rather than becoming a third option.
-    const semantic = this.fullText && this.searchWords.length !== 0
-    document.getElementById('sort').hidden = semantic
+    // A search that is only RFC numbers is a lookup, so full-text mode
+    // doesn't apply and the list is in number order, which is how someone
+    // typing "91" will scan it.
+    const numberQuery = data.isNumberQuery(this.searchWords)
+    const semantic = this.fullText && this.searchWords.length !== 0 && !numberQuery
+    document.getElementById('sort').hidden = semantic || numberQuery
     document.getElementById('sortRelevance').hidden = !semantic
+    document.getElementById('sortNumeric').hidden = !numberQuery
+    const parsed = data.parseQuery(this.searchWords)
+    const exactRfcs = data.exactRfcs(this.searchWords)
 
     let searchedRfcs = new Set()
     let taggedRfcs = new Set()
@@ -477,8 +484,8 @@ class RfcFyiUi {
     let pending = false
     if (this.activeTags.size !== 0 ||
       (semantic && this.searchWords.length !== 0) ||
-      (this.searchWords.length !== 0 && !isNaN(parseInt(this.searchWords[0]))) ||
-      (this.searchWords.length !== 0 && this.searchWords[0].length >= data.prefixLen)) {
+      parsed.numbers.length !== 0 ||
+      (parsed.words.length !== 0 && parsed.words[0].length >= data.prefixLen)) {
       userInput = true
       taggedRfcs = data.listTaggedRfcs(this.activeTags)
       if (semantic) {
@@ -501,16 +508,22 @@ class RfcFyiUi {
         searchedRfcs = data.searchRfcs(this.searchWords)
         relevantRfcs = util.intersect(taggedRfcs, searchedRfcs)
         rfcList = Array.from(relevantRfcs)
-        if (sortByRef === true) {
+        if (numberQuery) {
+          rfcList.sort(data.rfcSort)
+        } else if (sortByRef === true) {
           rfcList.sort(this.refSort)
         } else {
           rfcList.sort(this.rfcSort)
         }
+        // Stable, so this keeps the order within each group.
+        rfcList.sort((a, b) => exactRfcs.has(b) - exactRfcs.has(a))
       }
-      if (!this.verbose) {
-        // Filter before any truncation, or a capped list silently returns
-        // fewer than it promised.
-        rfcList = rfcList.filter(item => data.rfcs[item].status !== 'obsoleted')
+      // Number lookups show obsoleted RFCs regardless, struck through; asking
+      // for one by number is asking for it. Filter before any truncation, or
+      // a capped list silently returns fewer than it promised.
+      if (!this.verbose && !numberQuery) {
+        rfcList = rfcList.filter(item =>
+          exactRfcs.has(item) || data.rfcs[item].status !== 'obsoleted')
       }
       if (semantic) {
         // Cap by rank, not by score. Cosine scores here do not separate
@@ -553,7 +566,8 @@ class RfcFyiUi {
       // populated -- the ranking is, so use that instead or the stream and
       // level filters silently disappear exactly when a broad semantic
       // result most needs narrowing.
-      this.showRelevantTags(semantic ? new Set(this.semanticOrder) : searchedRfcs)
+      this.showRelevantTags(semantic ? new Set(this.semanticOrder) : searchedRfcs,
+        this.verbose || numberQuery)
     }
 
     // count
@@ -571,9 +585,11 @@ class RfcFyiUi {
     const emptyTarget = document.getElementById('empty')
     if (emptyTarget) {
       if (userInput && !pending && rfcList.length === 0) {
-        emptyTarget.textContent = this.verbose
-          ? 'No RFCs match. Try a broader term, check the spelling, or pick a collection.'
-          : 'No RFCs match. Try a broader term, or tick “Show obsolete and historic RFCs” to include older ones.'
+        emptyTarget.textContent = numberQuery
+          ? 'No RFC has that number.'
+          : this.verbose
+            ? 'No RFCs match. Try a broader term, check the spelling, or pick a collection.'
+            : 'No RFCs match. Try a broader term, or tick “Show obsolete and historic RFCs” to include older ones.'
         emptyTarget.hidden = false
       } else {
         emptyTarget.hidden = true
@@ -752,7 +768,7 @@ class RfcFyiUi {
     }
   }
 
-  showRelevantTags (rfcSet) {
+  showRelevantTags (rfcSet, includeObsolete = this.verbose) {
     const relevantTags = {}
     data.tagTypes.forEach(tagType => {
       relevantTags[tagType] = new Set()
@@ -760,7 +776,7 @@ class RfcFyiUi {
       if (activeTag) relevantTags[tagType].add(activeTag)
     })
     rfcSet.forEach(rfcName => {
-      if (!this.verbose) {
+      if (!includeObsolete) {
         if (data.rfcs[rfcName].status === 'obsoleted') {
           return
         }
