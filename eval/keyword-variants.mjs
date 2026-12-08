@@ -67,15 +67,18 @@ function build (tokenise) {
   return { tokens, index }
 }
 
-/* Same control flow as data.js searchRfcs(), including its quirks: number
- * lookups, and short words ignored unless they are the only word. */
-function search ({ tokens, index }, words) {
+/* Same control flow as data.js searchRfcs(), including its quirks: numbers
+ * are split out by data.js's own parseQuery() and matched by numberMatches(),
+ * and short words are ignored unless they are the only term. Only the word
+ * matching is reimplemented, since that's what the variants change. */
+function search ({ tokens, index }, query) {
+  const { numbers, words } = data.parseQuery(query)
   let out = new Set(data.allRfcs)
+  if (numbers.length > 0) {
+    out = new Set(numbers.flatMap(number => [...data.numberMatches(number)]))
+  }
   for (const raw of words) {
-    const asNumber = /^\d+$/.test(raw) ? data.rfcNumtoName(raw) : null
-    if (asNumber !== null && asNumber in data.rfcs) {
-      out = new Set([asNumber])
-    } else if (raw.length >= PREFIX || words.length === 1) {
+    if (raw.length >= PREFIX || numbers.length + words.length === 1) {
       const w = clean(raw)
       const hits = new Set()
       for (const name of index.get(w.substring(0, PREFIX)) || []) {
